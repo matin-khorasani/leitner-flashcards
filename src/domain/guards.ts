@@ -1,0 +1,63 @@
+import type { BoxNumber, Deck, Flashcard, Settings, StudyAnswer, StudySession } from './models'
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+export function isNonEmptyText(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0
+}
+
+export function isId(value: unknown): value is string {
+  return isNonEmptyText(value) && value === value.trim()
+}
+
+export function isTimestamp(value: unknown): value is number {
+  return typeof value === 'number'
+    && Number.isSafeInteger(value)
+    && value >= 0
+    && value <= 8_640_000_000_000_000
+}
+
+export function isBoxNumber(value: unknown): value is BoxNumber {
+  return value === 1 || value === 2 || value === 3 || value === 4 || value === 5
+}
+
+export function isArrayOf<T>(value: unknown, guard: (item: unknown) => item is T): value is T[] {
+  // Array.from visits empty slots too, so sparse arrays are rejected.
+  return Array.isArray(value) && Array.from(value).every(guard)
+}
+
+export function isDeck(value: unknown): value is Deck {
+  return isRecord(value) && isId(value.id) && isNonEmptyText(value.name)
+}
+
+export function isFlashcard(value: unknown): value is Flashcard {
+  return isRecord(value)
+    && isId(value.id) && isId(value.deckId)
+    && isNonEmptyText(value.question) && isNonEmptyText(value.answer)
+    && isBoxNumber(value.box) && isTimestamp(value.nextReviewAt)
+}
+
+export function isSettings(value: unknown): value is Settings {
+  return isRecord(value) && (value.reviewUnit === 'days' || value.reviewUnit === 'minutes')
+}
+
+function isStudyAnswer(value: unknown): value is StudyAnswer {
+  return isRecord(value)
+    && isId(value.cardId)
+    && typeof value.correct === 'boolean'
+    && typeof value.timedOut === 'boolean'
+    && isBoxNumber(value.previousBox) && isBoxNumber(value.newBox)
+    && isTimestamp(value.answeredAt)
+}
+
+export function isStudySession(value: unknown): value is StudySession {
+  return isRecord(value)
+    && isId(value.id) && isId(value.deckId)
+    && (value.mode === 'normal' || value.mode === 'timed')
+    && (value.phase === 'question' || value.phase === 'answer')
+    && isTimestamp(value.startedAt)
+    && isArrayOf(value.cardIds, isId)
+    && isArrayOf(value.answers, isStudyAnswer)
+}
