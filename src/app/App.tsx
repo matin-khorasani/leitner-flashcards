@@ -1,7 +1,18 @@
+import { useEffect, useState } from 'react'
 import { useAppState } from './useAppState'
+import { DeckManager } from '../components/DeckManager'
+import { CardManager } from '../components/CardManager'
 
 export default function App() {
-  const { snapshot, saveError, update, reload, recover } = useAppState()
+  const { snapshot, saveError, update, mutate, reload, recover } = useAppState()
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [now, setNow] = useState(Date.now)
+  const selected = snapshot.state.decks.find(deck => deck.id === selectedId)
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   return (
     <main className="app-shell">
@@ -24,16 +35,12 @@ export default function App() {
         </section>
       )}
 
-      <section className="welcome" aria-labelledby="welcome-title">
-        <p className="eyebrow">هر روز، کمی ماندگارتر</p>
-        <h1 id="welcome-title">جایی برای مرور آموخته‌ها</h1>
-        <p className="description">
-          مطالب درسی را به فلش‌کارت تبدیل کنید و با مرور در زمان مناسب،
-          آن‌ها را بهتر به خاطر بسپارید.
-        </p>
-        <p className="status-note">
-          برنامه در حال ساخت است. امکان ایجاد مجموعه و مرور کارت‌ها در مراحل بعد اضافه می‌شود.
-        </p>
+      <div className="workspace">
+        {snapshot.status === 'ready' && (selected
+          ? <CardManager key={selected.id} deck={selected}
+              cards={snapshot.state.cards.filter(card => card.deckId === selected.id)}
+              apply={mutate} onBack={() => setSelectedId(null)} now={now} />
+          : <DeckManager state={snapshot.state} apply={mutate} onOpen={setSelectedId} now={now} />)}
         <section className="settings-panel" aria-labelledby="settings-title">
           <h2 id="settings-title">تنظیمات مرور</h2>
           <label className="setting-option">
@@ -50,7 +57,7 @@ export default function App() {
           </label>
           <p className="settings-hint">در حالت عادی فاصله‌ها بر حسب روز هستند. تغییر این گزینه، زمان مرور ثبت‌شدهٔ کارت‌های قبلی را تغییر نمی‌دهد.</p>
         </section>
-      </section>
+      </div>
     </main>
   )
 }
