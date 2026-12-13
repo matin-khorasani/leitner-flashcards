@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import type { AppState, Deck } from '../domain/models'
+import type { AppState, Deck, ValidationResult } from '../domain/models'
+import { getNextReviewAt } from '../domain/leitner'
 import { addDeck, deleteDeck, renameDeck } from '../domain/operations'
 import type { ApplyMutation } from '../domain/operations'
 
@@ -27,8 +28,9 @@ function DeckForm({ deck, apply, onDone }: { deck: Deck | null; apply: ApplyMuta
   )
 }
 
-export function DeckManager({ state, apply, onOpen, now }: {
+export function DeckManager({ state, apply, onOpen, onStudy, now }: {
   state: AppState; apply: ApplyMutation; onOpen: (id: string) => void; now: number
+  onStudy: (id: string) => ValidationResult<AppState>
 }) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [error, setError] = useState('')
@@ -44,11 +46,17 @@ export function DeckManager({ state, apply, onOpen, now }: {
           {state.decks.map(deck => {
             const cards = state.cards.filter(card => card.deckId === deck.id)
             const due = cards.filter(card => card.nextReviewAt <= now).length
+            const nextReview = getNextReviewAt(cards, deck.id, now)
             return (
               <article className="deck-tile" key={deck.id}>
                 <h2 dir="auto">{deck.name}</h2>
                 <p className="card-counts">{cards.length.toLocaleString('fa-IR')} کارت <span>·</span> {due.toLocaleString('fa-IR')} آمادهٔ مرور</p>
+                {due === 0 && nextReview !== null && <p className="settings-hint">مرور بعدی: {new Date(nextReview).toLocaleString('fa-IR')}</p>}
                 <div className="tile-actions">
+                  <button type="button" className="primary" disabled={due === 0 || state.activeSession !== null} onClick={() => {
+                    const result = onStudy(deck.id)
+                    setError(result.ok ? '' : result.error)
+                  }}>شروع مطالعه</button>
                   <button className="primary" type="button" onClick={() => onOpen(deck.id)}>دیدن کارت‌ها</button>
                   <button type="button" aria-label={`ویرایش ${deck.name}`} onClick={() => { setEditingId(deck.id); setError('') }}>ویرایش</button>
                   <button type="button" className="danger" aria-label={`حذف ${deck.name}`} onClick={() => {

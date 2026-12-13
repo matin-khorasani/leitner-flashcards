@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import type { Deck, Flashcard } from '../domain/models'
+import type { AppState, Deck, Flashcard, ValidationResult } from '../domain/models'
+import { getNextReviewAt } from '../domain/leitner'
 import { addCard, deleteCard, editCard } from '../domain/operations'
 import type { ApplyMutation } from '../domain/operations'
 
@@ -32,16 +33,27 @@ function CardForm({ card, deckId, apply, onDone }: {
   )
 }
 
-export function CardManager({ deck, cards, apply, onBack, now }: {
+export function CardManager({ deck, cards, apply, onBack, onStudy, hasSession, now }: {
   deck: Deck; cards: Flashcard[]; apply: ApplyMutation; onBack: () => void; now: number
+  onStudy: (id: string) => ValidationResult<AppState>; hasSession: boolean
 }) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [error, setError] = useState('')
   const editing = cards.find(card => card.id === editingId) ?? null
+  const due = cards.filter(card => card.nextReviewAt <= now).length
+  const nextReview = getNextReviewAt(cards, deck.id, now)
   return (
     <section aria-labelledby="cards-title">
       <button className="back-button" type="button" onClick={onBack}>بازگشت به مجموعه‌ها</button>
       <div className="page-heading"><h1 id="cards-title" dir="auto">{deck.name}</h1><span className="count-label">{cards.length.toLocaleString('fa-IR')} کارت</span></div>
+      <div className="study-entry">
+        <button className="primary" type="button" disabled={due === 0 || hasSession} onClick={() => {
+          const result = onStudy(deck.id)
+          setError(result.ok ? '' : result.error)
+        }}>شروع مطالعه</button>
+        <span>{due.toLocaleString('fa-IR')} کارت آمادهٔ مرور</span>
+        {due === 0 && nextReview !== null && <span>مرور بعدی: {new Date(nextReview).toLocaleString('fa-IR')}</span>}
+      </div>
       <CardForm key={editing?.id ?? 'new'} card={editing} deckId={deck.id} apply={apply} onDone={() => setEditingId(null)} />
       {error && <p role="alert" className="form-error">{error}</p>}
       {cards.length === 0 ? <p className="empty-state">اولین سؤال و پاسخ این مجموعه را بنویسید. کارت جدید بلافاصله آمادهٔ مرور است.</p> : (

@@ -1,0 +1,83 @@
+import { useEffect, useRef, useState } from 'react'
+import type { AppState, StudyResult, StudySession } from '../domain/models'
+import type { ApplyMutation } from '../domain/operations'
+import { finishSession, revealAnswer, submitAnswer } from '../domain/study'
+
+const number = (value: number) => value.toLocaleString('fa-IR', { maximumFractionDigits: 1 })
+
+export function StudyView({ state, session, apply, onPause }: {
+  state: AppState; session: StudySession; apply: ApplyMutation; onPause: () => void
+}) {
+  const [error, setError] = useState('')
+  const heading = useRef<HTMLHeadingElement>(null)
+  const cardId = session.cardIds[session.answers.length]
+  const card = state.cards.find(item => item.id === cardId)
+  const correct = session.answers.filter(answer => answer.correct).length
+  useEffect(() => { heading.current?.focus() }, [cardId])
+
+  function answer(correctAnswer: boolean) {
+    if (!card) return
+    const result = apply(current => submitAnswer(current, session.id, card.id, correctAnswer, Date.now()))
+    setError(result.ok ? '' : result.error)
+  }
+
+  return (
+    <section className="study-area" aria-labelledby="study-title">
+      <div className="page-heading">
+        <div><p className="eyebrow">جلسهٔ مطالعه</p><h1 id="study-title" dir="auto">{state.decks.find(deck => deck.id === session.deckId)?.name}</h1></div>
+        <button type="button" onClick={onPause}>توقف موقت و بازگشت</button>
+      </div>
+      <div className="study-progress" aria-live="polite">
+        <span>کارت {number(session.answers.length + 1)} از {number(session.cardIds.length)}</span>
+        <span>{number(correct)} درست · {number(session.answers.length - correct)} غلط</span>
+      </div>
+      <progress aria-label="پیشرفت جلسه" max={session.cardIds.length} value={session.answers.length} />
+      {card && <article className="review-card">
+        <span className="eyebrow">سؤال · جعبهٔ {number(card.box)}</span>
+        <h2 tabIndex={-1} ref={heading} dir="auto">{card.question}</h2>
+        {session.phase === 'question' ? (
+          <button type="button" className="primary" onClick={() => {
+            const result = apply(current => revealAnswer(current, session.id, card.id))
+            setError(result.ok ? '' : result.error)
+          }}>نمایش پاسخ</button>
+        ) : (
+          <>
+            <div className="review-answer"><p className="eyebrow">پاسخ</p><p dir="auto">{card.answer}</p></div>
+            <div className="answer-actions">
+              <button type="button" className="primary" onClick={() => answer(true)}>بلد بودم</button>
+              <button type="button" onClick={() => answer(false)}>بلد نبودم</button>
+            </div>
+          </>
+        )}
+      </article>}
+      {error && <p role="alert" className="form-error">{error}</p>}
+      <button type="button" className="end-session" onClick={() => {
+        if (!window.confirm('جلسه پایان یابد؟ کارت‌های پاسخ‌داده‌نشده تغییر نمی‌کنند.')) return
+        const result = apply(current => finishSession(current, session.id, Date.now()))
+        setError(result.ok ? '' : result.error)
+      }}>پایان زودهنگام جلسه</button>
+    </section>
+  )
+}
+
+export function StudySummary({ result, onClose }: { result: StudyResult; onClose: () => void }) {
+  const answered = result.correct + result.incorrect
+  const seconds = Math.floor((result.endedAt - result.startedAt) / 1000)
+  return (
+    <section className="study-area" aria-labelledby="result-title">
+      <p className="eyebrow" dir="auto">{result.deckName}</p>
+      <h1 id="result-title">نتیجهٔ جلسه</h1>
+      <p>{result.reason === 'completed' ? 'همهٔ کارت‌های این جلسه مرور شدند.' : 'جلسه زودتر پایان یافت؛ کارت‌های باقی‌مانده تغییر نکردند.'}</p>
+      <dl className="result-grid">
+        <div><dt>پاسخ درست</dt><dd>{number(result.correct)}</dd></div>
+        <div><dt>پاسخ غلط</dt><dd>{number(result.incorrect)}</dd></div>
+        <div><dt>درصد موفقیت</dt><dd>{number(answered ? result.correct / answered * 100 : 0)}٪</dd></div>
+        <div><dt>مدت جلسه</dt><dd>{number(Math.floor(seconds / 60))} دقیقه و {number(seconds % 60)} ثانیه</dd></div>
+        <div><dt>تغییر جعبه</dt><dd>{number(result.changed)} کارت</dd></div>
+        <div><dt>مرورنشده</dt><dd>{number(result.total - answered)} کارت</dd></div>
+        {result.mode === 'timed' && <div><dt>پایان زمان</dt><dd>{number(result.timedOut)} کارت</dd></div>}
+      </dl>
+      <button className="primary" type="button" onClick={onClose}>بازگشت به مجموعه‌ها</button>
+    </section>
+  )
+}

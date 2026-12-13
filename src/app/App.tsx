@@ -2,12 +2,22 @@ import { useEffect, useState } from 'react'
 import { useAppState } from './useAppState'
 import { DeckManager } from '../components/DeckManager'
 import { CardManager } from '../components/CardManager'
+import { StudySummary, StudyView } from '../components/StudyView'
+import { startSession } from '../domain/study'
 
 export default function App() {
   const { snapshot, saveError, update, mutate, reload, recover } = useAppState()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [now, setNow] = useState(Date.now)
+  const [studyVisible, setStudyVisible] = useState(true)
   const selected = snapshot.state.decks.find(deck => deck.id === selectedId)
+  const { activeSession, lastSessionResult } = snapshot.state
+
+  function beginStudy(deckId: string) {
+    const result = mutate(state => startSession(state, deckId, crypto.randomUUID(), Date.now()))
+    if (result.ok) setStudyVisible(true)
+    return result
+  }
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
@@ -36,12 +46,22 @@ export default function App() {
       )}
 
       <div className="workspace">
-        {snapshot.status === 'ready' && (selected
+        {snapshot.status === 'ready' && activeSession && !studyVisible && (
+          <div className="resume-session"><span>یک جلسهٔ نیمه‌تمام دارید.</span>
+            <button type="button" className="primary" onClick={() => setStudyVisible(true)}>ادامهٔ مطالعه</button></div>
+        )}
+        {snapshot.status === 'ready' && (activeSession && studyVisible
+          ? <StudyView key={activeSession.id} state={snapshot.state} session={activeSession} apply={mutate} onPause={() => setStudyVisible(false)} />
+          : lastSessionResult && studyVisible
+          ? <StudySummary result={lastSessionResult} onClose={() => {
+              if (update(state => ({ ...state, lastSessionResult: null }))) { setSelectedId(null); setStudyVisible(false) }
+            }} />
+          : selected
           ? <CardManager key={selected.id} deck={selected}
               cards={snapshot.state.cards.filter(card => card.deckId === selected.id)}
-              apply={mutate} onBack={() => setSelectedId(null)} now={now} />
-          : <DeckManager state={snapshot.state} apply={mutate} onOpen={setSelectedId} now={now} />)}
-        <section className="settings-panel" aria-labelledby="settings-title">
+              apply={mutate} onBack={() => setSelectedId(null)} onStudy={beginStudy} hasSession={activeSession !== null} now={now} />
+          : <DeckManager state={snapshot.state} apply={mutate} onOpen={setSelectedId} onStudy={beginStudy} now={now} />)}
+        {!(studyVisible && (activeSession || lastSessionResult)) && <section className="settings-panel" aria-labelledby="settings-title">
           <h2 id="settings-title">تنظیمات مرور</h2>
           <label className="setting-option">
             <input
@@ -56,7 +76,7 @@ export default function App() {
             حالت آزمایشی: فاصلهٔ مرور بر حسب دقیقه
           </label>
           <p className="settings-hint">در حالت عادی فاصله‌ها بر حسب روز هستند. تغییر این گزینه، زمان مرور ثبت‌شدهٔ کارت‌های قبلی را تغییر نمی‌دهد.</p>
-        </section>
+        </section>}
       </div>
     </main>
   )

@@ -1,4 +1,4 @@
-import type { BoxNumber, Deck, Flashcard, Settings, StudyAnswer, StudySession } from './models'
+import type { BoxNumber, Deck, Flashcard, Settings, StudyAnswer, StudySession, StudyResult } from './models'
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -60,4 +60,22 @@ export function isStudySession(value: unknown): value is StudySession {
     && isTimestamp(value.startedAt)
     && isArrayOf(value.cardIds, isId)
     && isArrayOf(value.answers, isStudyAnswer)
+}
+
+function isCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+}
+
+export function isStudyResult(value: unknown): value is StudyResult {
+  if (!isRecord(value) || !isId(value.sessionId) || !isNonEmptyText(value.deckName)
+    || (value.mode !== 'normal' && value.mode !== 'timed')
+    || (value.reason !== 'completed' && value.reason !== 'stopped')
+    || !isTimestamp(value.startedAt) || !isTimestamp(value.endedAt)
+    || !isCount(value.total) || !isCount(value.correct) || !isCount(value.incorrect)
+    || !isCount(value.changed) || !isCount(value.timedOut)) return false
+  const answered = value.correct + value.incorrect
+  return value.total > 0 && value.endedAt >= value.startedAt && answered <= value.total
+    && value.changed <= answered && value.timedOut <= value.incorrect
+    && (value.mode === 'timed' || value.timedOut === 0)
+    && (value.reason === 'completed' ? answered === value.total : answered < value.total)
 }

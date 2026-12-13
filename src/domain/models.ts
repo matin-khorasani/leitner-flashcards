@@ -45,9 +45,24 @@ export interface CardCollection {
   cards: Flashcard[]
 }
 
+export interface StudyResult {
+  sessionId: string
+  deckName: string
+  mode: StudySession['mode']
+  reason: 'completed' | 'stopped'
+  startedAt: number
+  endedAt: number
+  total: number
+  correct: number
+  incorrect: number
+  changed: number
+  timedOut: number
+}
+
 export interface AppState extends CardCollection {
   settings: Settings
   activeSession: StudySession | null
+  lastSessionResult: StudyResult | null
 }
 
 export type ValidationResult<T> =
@@ -61,5 +76,6 @@ export function createInitialState(): AppState {
     cards: [],
     settings: { reviewUnit: 'days' },
     activeSession: null,
+    lastSessionResult: null,
   }
 }

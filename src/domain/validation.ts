@@ -2,7 +2,7 @@ import type { AppState, CardCollection, Deck, Flashcard, StudySession, Validatio
 import { getNextBox } from './leitner'
 import {
   isArrayOf, isDeck, isFlashcard, isId, isNonEmptyText,
-  isRecord, isSettings, isStudySession, isTimestamp,
+  isRecord, isSettings, isStudySession, isStudyResult, isTimestamp,
 } from './guards'
 
 function failure(error: string): { ok: false; error: string } {
@@ -111,7 +111,12 @@ export function validateAppState(value: unknown): ValidationResult<AppState> {
     if (!session.ok) return session
     activeSession = session.value
   }
-  return { ok: true, value: { ...collection.value, settings: value.settings, activeSession } }
+  // Earlier version-1 saves did not have a final result yet.
+  const lastSessionResult = value.lastSessionResult ?? null
+  if (lastSessionResult !== null && (!isStudyResult(lastSessionResult) || activeSession !== null)) {
+    return failure('نتیجهٔ ذخیره‌شدهٔ جلسه معتبر نیست.')
+  }
+  return { ok: true, value: { ...collection.value, settings: value.settings, activeSession, lastSessionResult } }
 }
 
 function parseJson<T>(text: string, validate: (value: unknown) => ValidationResult<T>): ValidationResult<T> {
