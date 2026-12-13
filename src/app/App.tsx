@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAppState } from './useAppState'
 import { DeckManager } from '../components/DeckManager'
 import { CardManager } from '../components/CardManager'
 import { AllCards } from '../components/AllCards'
 import { DataTransfer } from '../components/DataTransfer'
+import { SettingsPage } from '../components/SettingsPage'
+import { StudyHome } from '../components/StudyHome'
 import { StudySummary, StudyView } from '../components/StudyView'
 import type { StudySession } from '../domain/models'
 import { startSession } from '../domain/study'
@@ -11,7 +13,8 @@ import { startSession } from '../domain/study'
 export default function App() {
   const { snapshot, saveError, update, mutate, reload, recover } = useAppState()
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [page, setPage] = useState<'decks' | 'all' | 'transfer'>('decks')
+  const [page, setPage] = useState<'decks' | 'all' | 'study' | 'settings' | 'transfer'>('decks')
+  const content = useRef<HTMLDivElement>(null)
   const [now, setNow] = useState(Date.now)
   const [studyVisible, setStudyVisible] = useState(true)
   const selected = snapshot.state.decks.find(deck => deck.id === selectedId)
@@ -19,7 +22,7 @@ export default function App() {
 
   function beginStudy(deckId: string, mode: StudySession['mode'] = 'normal') {
     const result = mutate(state => startSession(state, deckId, crypto.randomUUID(), Date.now(), mode))
-    if (result.ok) setStudyVisible(true)
+    if (result.ok) { setStudyVisible(true); setPage('study') }
     return result
   }
 
@@ -28,8 +31,13 @@ export default function App() {
     return () => window.clearInterval(timer)
   }, [])
 
+  useEffect(() => {
+    content.current?.focus()
+  }, [page, selectedId, studyVisible, activeSession?.id, lastSessionResult?.sessionId])
+
   return (
     <main className="app-shell">
+      <a className="skip-link" href="#page-content">رفتن به محتوای صفحه</a>
       <header className="app-header">
         <span className="brand-mark" aria-hidden="true">ل</span>
         <span>جعبهٔ لایتنر</span>
@@ -54,6 +62,8 @@ export default function App() {
           <nav className="page-nav" aria-label="صفحه‌های برنامه">
             <button type="button" aria-current={page === 'decks' ? 'page' : undefined} onClick={() => { setPage('decks'); setSelectedId(null) }}>مجموعه‌ها</button>
             <button type="button" aria-current={page === 'all' ? 'page' : undefined} onClick={() => { setPage('all'); setSelectedId(null) }}>همهٔ کارت‌ها</button>
+            <button type="button" aria-current={page === 'study' ? 'page' : undefined} onClick={() => { setPage('study'); setSelectedId(null) }}>مطالعه</button>
+            <button type="button" aria-current={page === 'settings' ? 'page' : undefined} onClick={() => { setPage('settings'); setSelectedId(null) }}>تنظیمات</button>
             <button type="button" aria-current={page === 'transfer' ? 'page' : undefined} onClick={() => { setPage('transfer'); setSelectedId(null) }}>ورود و خروج اطلاعات</button>
           </nav>
         )}
@@ -61,12 +71,21 @@ export default function App() {
           <div className="resume-session"><span>یک جلسهٔ نیمه‌تمام دارید.</span>
             <button type="button" className="primary" onClick={() => setStudyVisible(true)}>ادامهٔ مطالعه</button></div>
         )}
+        <div id="page-content" ref={content} tabIndex={-1}>
+        {snapshot.status === 'blocked' && <section aria-labelledby="blocked-title">
+          <h1 id="blocked-title">خواندن اطلاعات ممکن نشد</h1>
+          <p>برای ادامه از گزینه‌های بازیابی بالای صفحه استفاده کنید. اطلاعات قبلی تا رفع مشکل تغییر نمی‌کنند.</p>
+        </section>}
         {snapshot.status === 'ready' && (activeSession && studyVisible
           ? <StudyView key={activeSession.id + activeSession.cardIds[activeSession.answers.length]} state={snapshot.state} session={activeSession} apply={mutate} onPause={() => setStudyVisible(false)} />
           : lastSessionResult && studyVisible
           ? <StudySummary result={lastSessionResult} onClose={() => {
               if (update(state => ({ ...state, lastSessionResult: null }))) { setSelectedId(null); setStudyVisible(false); setPage('decks') }
             }} />
+          : page === 'settings'
+          ? <SettingsPage state={snapshot.state} update={update} />
+          : page === 'study'
+          ? <StudyHome state={snapshot.state} now={now} onStudy={beginStudy} onManage={() => { setPage('decks'); setSelectedId(null) }} />
           : page === 'transfer'
           ? <DataTransfer state={snapshot.state} apply={mutate} />
           : page === 'all'
@@ -76,22 +95,7 @@ export default function App() {
               cards={snapshot.state.cards.filter(card => card.deckId === selected.id)}
               apply={mutate} onBack={() => setSelectedId(null)} onStudy={beginStudy} hasSession={activeSession !== null} now={now} />
           : <DeckManager state={snapshot.state} apply={mutate} onOpen={setSelectedId} onStudy={beginStudy} now={now} />)}
-        {!(studyVisible && (activeSession || lastSessionResult)) && <section className="settings-panel" aria-labelledby="settings-title">
-          <h2 id="settings-title">تنظیمات مرور</h2>
-          <label className="setting-option">
-            <input
-              type="checkbox"
-              checked={snapshot.state.settings.reviewUnit === 'minutes'}
-              disabled={snapshot.status !== 'ready'}
-              onChange={event => {
-                const reviewUnit = event.target.checked ? 'minutes' : 'days'
-                update(state => ({ ...state, settings: { ...state.settings, reviewUnit } }))
-              }}
-            />
-            حالت آزمایشی: فاصلهٔ مرور بر حسب دقیقه
-          </label>
-          <p className="settings-hint">در حالت عادی فاصله‌ها بر حسب روز هستند. تغییر این گزینه، زمان مرور ثبت‌شدهٔ کارت‌های قبلی را تغییر نمی‌دهد.</p>
-        </section>}
+        </div>
       </div>
     </main>
   )
