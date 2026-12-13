@@ -3,6 +3,7 @@ import { useAppState } from './useAppState'
 import { DeckManager } from '../components/DeckManager'
 import { CardManager } from '../components/CardManager'
 import { AllCards } from '../components/AllCards'
+import { DataTransfer } from '../components/DataTransfer'
 import { StudySummary, StudyView } from '../components/StudyView'
 import type { StudySession } from '../domain/models'
 import { startSession } from '../domain/study'
@@ -10,7 +11,7 @@ import { startSession } from '../domain/study'
 export default function App() {
   const { snapshot, saveError, update, mutate, reload, recover } = useAppState()
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [page, setPage] = useState<'decks' | 'all'>('decks')
+  const [page, setPage] = useState<'decks' | 'all' | 'transfer'>('decks')
   const [now, setNow] = useState(Date.now)
   const [studyVisible, setStudyVisible] = useState(true)
   const selected = snapshot.state.decks.find(deck => deck.id === selectedId)
@@ -53,6 +54,7 @@ export default function App() {
           <nav className="page-nav" aria-label="صفحه‌های برنامه">
             <button type="button" aria-current={page === 'decks' ? 'page' : undefined} onClick={() => { setPage('decks'); setSelectedId(null) }}>مجموعه‌ها</button>
             <button type="button" aria-current={page === 'all' ? 'page' : undefined} onClick={() => { setPage('all'); setSelectedId(null) }}>همهٔ کارت‌ها</button>
+            <button type="button" aria-current={page === 'transfer' ? 'page' : undefined} onClick={() => { setPage('transfer'); setSelectedId(null) }}>ورود و خروج اطلاعات</button>
           </nav>
         )}
         {snapshot.status === 'ready' && activeSession && !studyVisible && (
@@ -65,6 +67,8 @@ export default function App() {
           ? <StudySummary result={lastSessionResult} onClose={() => {
               if (update(state => ({ ...state, lastSessionResult: null }))) { setSelectedId(null); setStudyVisible(false); setPage('decks') }
             }} />
+          : page === 'transfer'
+          ? <DataTransfer state={snapshot.state} apply={mutate} />
           : page === 'all'
           ? <AllCards cards={snapshot.state.cards} decks={snapshot.state.decks} now={now} onOpenDeck={id => { setPage('decks'); setSelectedId(id) }} />
           : selected

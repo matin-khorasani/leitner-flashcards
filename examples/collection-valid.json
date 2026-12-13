@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "decks": [{ "id": "example-web", "name": "نمونهٔ درس وب" }],
+  "cards": [
+    {
+      "id": "example-html",
+      "deckId": "example-web",
+      "question": "HTML چه کاربردی دارد؟",
+      "answer": "ساختار محتوای صفحهٔ وب را مشخص می‌کند.",
+      "box": 1,
+      "nextReviewAt": 0
+    }
+  ]
+}

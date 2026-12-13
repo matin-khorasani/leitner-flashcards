@@ -29,6 +29,8 @@ body { margin: 0; min-width: 280px; line-height: 1.9; }
 .search-controls select { width: 100%; font: inherit; color: inherit; background: white; padding: var(--space-1); border: 1px solid var(--color-border); border-radius: 8px; }
 .search-controls select:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
 .search-count { color: var(--color-muted); }
+.import-preview { padding: var(--space-3); margin-block-start: var(--space-3); background: #f5f4ee; border: 1px solid var(--color-border); border-radius: 12px; overflow-wrap: anywhere; }
+input[type="file"] { max-width: 100%; margin-block: var(--space-1); }
 .eyebrow { color: var(--color-primary); font-size: 0.875rem; }
 h1 { margin-block: var(--space-2); font-size: clamp(1.75rem, 5vw, 3rem); line-height: 1.6; }
 .description { color: var(--color-muted); font-size: 1.125rem; }

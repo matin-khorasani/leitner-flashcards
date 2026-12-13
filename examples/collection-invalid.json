@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "decks": [{ "id": "example-web", "name": "نمونهٔ نامعتبر" }],
+  "cards": [
+    {
+      "id": "example-broken",
+      "deckId": "missing-deck",
+      "question": "این کارت به مجموعهٔ موجود اشاره نمی‌کند.",
+      "answer": "این فایل باید رد شود.",
+      "box": 1,
+      "nextReviewAt": 0
+    }
+  ]
+}
