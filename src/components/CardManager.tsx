@@ -35,7 +35,7 @@ function CardForm({ card, deckId, apply, onDone }: {
 
 export function CardManager({ deck, cards, apply, onBack, onStudy, hasSession, now }: {
   deck: Deck; cards: Flashcard[]; apply: ApplyMutation; onBack: () => void; now: number
-  onStudy: (id: string) => ValidationResult<AppState>; hasSession: boolean
+  onStudy: (id: string, mode?: 'normal' | 'timed') => ValidationResult<AppState>; hasSession: boolean
 }) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [error, setError] = useState('')
@@ -47,6 +47,10 @@ export function CardManager({ deck, cards, apply, onBack, onStudy, hasSession, n
       <button className="back-button" type="button" onClick={onBack}>بازگشت به مجموعه‌ها</button>
       <div className="page-heading"><h1 id="cards-title" dir="auto">{deck.name}</h1><span className="count-label">{cards.length.toLocaleString('fa-IR')} کارت</span></div>
       <div className="study-entry">
+        <button type="button" disabled={due === 0 || hasSession} onClick={() => {
+          const result = onStudy(deck.id, 'timed')
+          setError(result.ok ? '' : result.error)
+        }}>مطالعهٔ زمان‌دار</button>
         <button className="primary" type="button" disabled={due === 0 || hasSession} onClick={() => {
           const result = onStudy(deck.id)
           setError(result.ok ? '' : result.error)

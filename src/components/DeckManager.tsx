@@ -30,7 +30,7 @@ function DeckForm({ deck, apply, onDone }: { deck: Deck | null; apply: ApplyMuta
 
 export function DeckManager({ state, apply, onOpen, onStudy, now }: {
   state: AppState; apply: ApplyMutation; onOpen: (id: string) => void; now: number
-  onStudy: (id: string) => ValidationResult<AppState>
+  onStudy: (id: string, mode?: 'normal' | 'timed') => ValidationResult<AppState>
 }) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [error, setError] = useState('')
@@ -53,6 +53,10 @@ export function DeckManager({ state, apply, onOpen, onStudy, now }: {
                 <p className="card-counts">{cards.length.toLocaleString('fa-IR')} کارت <span>·</span> {due.toLocaleString('fa-IR')} آمادهٔ مرور</p>
                 {due === 0 && nextReview !== null && <p className="settings-hint">مرور بعدی: {new Date(nextReview).toLocaleString('fa-IR')}</p>}
                 <div className="tile-actions">
+                  <button type="button" disabled={due === 0 || state.activeSession !== null} onClick={() => {
+                    const result = onStudy(deck.id, 'timed')
+                    setError(result.ok ? '' : result.error)
+                  }}>مطالعهٔ زمان‌دار</button>
                   <button type="button" className="primary" disabled={due === 0 || state.activeSession !== null} onClick={() => {
                     const result = onStudy(deck.id)
                     setError(result.ok ? '' : result.error)

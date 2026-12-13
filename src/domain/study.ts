@@ -2,7 +2,8 @@ import type { AppState, StudyResult, StudySession, ValidationResult } from './mo
 import { isId, isTimestamp } from './guards'
 import { getDueCards, reviewCard } from './leitner'
 
-export function startSession(state: AppState, deckId: string, id: string, now: number): ValidationResult<AppState> {
+export function startSession(state: AppState, deckId: string, id: string, now: number, mode: StudySession['mode'] = 'normal'): ValidationResult<AppState> {
+  if (mode !== 'normal' && mode !== 'timed') return { ok: false, error: 'حالت جلسه معتبر نیست.' }
   if (state.activeSession) return { ok: false, error: 'ابتدا جلسهٔ نیمه‌تمام را ادامه دهید یا پایان دهید.' }
   if (!isId(id) || !isTimestamp(now)) return { ok: false, error: 'شناسه یا زمان شروع جلسه معتبر نیست.' }
   if (!state.decks.some(deck => deck.id === deckId)) return { ok: false, error: 'مجموعه پیدا نشد.' }
@@ -12,7 +13,7 @@ export function startSession(state: AppState, deckId: string, id: string, now: n
     ok: true,
     value: {
       ...state, lastSessionResult: null,
-      activeSession: { id, deckId, mode: 'normal', phase: 'question', startedAt: now, cardIds: cards.map(card => card.id), answers: [] },
+      activeSession: { id, deckId, mode, phase: 'question', startedAt: now, cardIds: cards.map(card => card.id), answers: [] },
     },
   }
 }
@@ -49,12 +50,13 @@ function validAnswerTime(session: StudySession, now: number): boolean {
 }
 
 export function submitAnswer(
-  state: AppState, sessionId: string, cardId: string, correct: boolean, now: number,
+  state: AppState, sessionId: string, cardId: string, correct: boolean, now: number, timedOut = false,
 ): ValidationResult<AppState> {
   const current = currentSession(state, sessionId, cardId)
   if (!current.ok) return current
   const session = current.value
-  if (session.phase !== 'answer') return { ok: false, error: 'ابتدا پاسخ کارت را ببینید.' }
+  if (timedOut && (session.mode !== 'timed' || correct)) return { ok: false, error: 'پایان زمان فقط پاسخ غلط در جلسهٔ زمان‌دار است.' }
+  if (!timedOut && session.phase !== 'answer') return { ok: false, error: 'ابتدا پاسخ کارت را ببینید.' }
   if (!validAnswerTime(session, now)) return { ok: false, error: 'زمان ثبت پاسخ معتبر نیست.' }
   const card = state.cards.find(item => item.id === cardId)
   if (!card) return { ok: false, error: 'کارت پیدا نشد.' }
@@ -63,7 +65,7 @@ export function submitAnswer(
   const nextSession: StudySession = {
     ...session, phase: 'question',
     answers: [...session.answers, {
-      cardId, correct, previousBox: card.box, newBox: reviewed.value.box, answeredAt: now, timedOut: false,
+      cardId, correct, previousBox: card.box, newBox: reviewed.value.box, answeredAt: now, timedOut,
     }],
   }
   const finished = nextSession.answers.length === nextSession.cardIds.length

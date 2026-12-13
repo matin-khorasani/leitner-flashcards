@@ -2,19 +2,22 @@ import { useEffect, useState } from 'react'
 import { useAppState } from './useAppState'
 import { DeckManager } from '../components/DeckManager'
 import { CardManager } from '../components/CardManager'
+import { AllCards } from '../components/AllCards'
 import { StudySummary, StudyView } from '../components/StudyView'
+import type { StudySession } from '../domain/models'
 import { startSession } from '../domain/study'
 
 export default function App() {
   const { snapshot, saveError, update, mutate, reload, recover } = useAppState()
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [page, setPage] = useState<'decks' | 'all'>('decks')
   const [now, setNow] = useState(Date.now)
   const [studyVisible, setStudyVisible] = useState(true)
   const selected = snapshot.state.decks.find(deck => deck.id === selectedId)
   const { activeSession, lastSessionResult } = snapshot.state
 
-  function beginStudy(deckId: string) {
-    const result = mutate(state => startSession(state, deckId, crypto.randomUUID(), Date.now()))
+  function beginStudy(deckId: string, mode: StudySession['mode'] = 'normal') {
+    const result = mutate(state => startSession(state, deckId, crypto.randomUUID(), Date.now(), mode))
     if (result.ok) setStudyVisible(true)
     return result
   }
@@ -46,16 +49,24 @@ export default function App() {
       )}
 
       <div className="workspace">
+        {snapshot.status === 'ready' && !(studyVisible && (activeSession || lastSessionResult)) && (
+          <nav className="page-nav" aria-label="صفحه‌های برنامه">
+            <button type="button" aria-current={page === 'decks' ? 'page' : undefined} onClick={() => { setPage('decks'); setSelectedId(null) }}>مجموعه‌ها</button>
+            <button type="button" aria-current={page === 'all' ? 'page' : undefined} onClick={() => { setPage('all'); setSelectedId(null) }}>همهٔ کارت‌ها</button>
+          </nav>
+        )}
         {snapshot.status === 'ready' && activeSession && !studyVisible && (
           <div className="resume-session"><span>یک جلسهٔ نیمه‌تمام دارید.</span>
             <button type="button" className="primary" onClick={() => setStudyVisible(true)}>ادامهٔ مطالعه</button></div>
         )}
         {snapshot.status === 'ready' && (activeSession && studyVisible
-          ? <StudyView key={activeSession.id} state={snapshot.state} session={activeSession} apply={mutate} onPause={() => setStudyVisible(false)} />
+          ? <StudyView key={activeSession.id + activeSession.cardIds[activeSession.answers.length]} state={snapshot.state} session={activeSession} apply={mutate} onPause={() => setStudyVisible(false)} />
           : lastSessionResult && studyVisible
           ? <StudySummary result={lastSessionResult} onClose={() => {
-              if (update(state => ({ ...state, lastSessionResult: null }))) { setSelectedId(null); setStudyVisible(false) }
+              if (update(state => ({ ...state, lastSessionResult: null }))) { setSelectedId(null); setStudyVisible(false); setPage('decks') }
             }} />
+          : page === 'all'
+          ? <AllCards cards={snapshot.state.cards} decks={snapshot.state.decks} now={now} onOpenDeck={id => { setPage('decks'); setSelectedId(id) }} />
           : selected
           ? <CardManager key={selected.id} deck={selected}
               cards={snapshot.state.cards.filter(card => card.deckId === selected.id)}

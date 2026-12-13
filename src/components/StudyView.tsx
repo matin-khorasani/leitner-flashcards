@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { AppState, StudyResult, StudySession } from '../domain/models'
 import type { ApplyMutation } from '../domain/operations'
 import { finishSession, revealAnswer, submitAnswer } from '../domain/study'
+import { CARD_DURATION_MS, watchDeadline } from '../app/countdown'
 
 const number = (value: number) => value.toLocaleString('fa-IR', { maximumFractionDigits: 1 })
 
@@ -9,15 +10,25 @@ export function StudyView({ state, session, apply, onPause }: {
   state: AppState; session: StudySession; apply: ApplyMutation; onPause: () => void
 }) {
   const [error, setError] = useState('')
+  const [deadline] = useState(() => Date.now() + CARD_DURATION_MS)
+  const [seconds, setSeconds] = useState(15)
+  const expire = useRef<() => void>(() => {})
   const heading = useRef<HTMLHeadingElement>(null)
   const cardId = session.cardIds[session.answers.length]
   const card = state.cards.find(item => item.id === cardId)
   const correct = session.answers.filter(answer => answer.correct).length
   useEffect(() => { heading.current?.focus() }, [cardId])
+  useEffect(() => { expire.current = () => answer(false, true) })
+  useEffect(() => {
+    if (session.mode !== 'timed') return
+    return watchDeadline(deadline, setSeconds, () => expire.current())
+  }, [deadline, session.mode])
 
-  function answer(correctAnswer: boolean) {
+  function answer(correctAnswer: boolean, timeout = false) {
     if (!card) return
-    const result = apply(current => submitAnswer(current, session.id, card.id, correctAnswer, Date.now()))
+    const now = Date.now()
+    const timedOut = session.mode === 'timed' && (timeout || now >= deadline)
+    const result = apply(current => submitAnswer(current, session.id, card.id, timedOut ? false : correctAnswer, now, timedOut))
     setError(result.ok ? '' : result.error)
   }
 
@@ -25,18 +36,20 @@ export function StudyView({ state, session, apply, onPause }: {
     <section className="study-area" aria-labelledby="study-title">
       <div className="page-heading">
         <div><p className="eyebrow">جلسهٔ مطالعه</p><h1 id="study-title" dir="auto">{state.decks.find(deck => deck.id === session.deckId)?.name}</h1></div>
-        <button type="button" onClick={onPause}>توقف موقت و بازگشت</button>
+        {session.mode === 'normal' && <button type="button" onClick={onPause}>توقف موقت و بازگشت</button>}
       </div>
       <div className="study-progress" aria-live="polite">
         <span>کارت {number(session.answers.length + 1)} از {number(session.cardIds.length)}</span>
         <span>{number(correct)} درست · {number(session.answers.length - correct)} غلط</span>
       </div>
       <progress aria-label="پیشرفت جلسه" max={session.cardIds.length} value={session.answers.length} />
+      {session.mode === 'timed' && <p role="timer" className={`countdown ${seconds <= 5 ? 'countdown-warning' : ''}`}>زمان باقی‌مانده: {number(seconds)} ثانیه</p>}
       {card && <article className="review-card">
         <span className="eyebrow">سؤال · جعبهٔ {number(card.box)}</span>
         <h2 tabIndex={-1} ref={heading} dir="auto">{card.question}</h2>
         {session.phase === 'question' ? (
           <button type="button" className="primary" onClick={() => {
+            if (session.mode === 'timed' && Date.now() >= deadline) { answer(false, true); return }
             const result = apply(current => revealAnswer(current, session.id, card.id))
             setError(result.ok ? '' : result.error)
           }}>نمایش پاسخ</button>
@@ -51,8 +64,11 @@ export function StudyView({ state, session, apply, onPause }: {
         )}
       </article>}
       {error && <p role="alert" className="form-error">{error}</p>}
+      {error && session.mode === 'timed' && seconds === 0 && <button type="button" onClick={() => answer(false, true)}>تلاش دوباره برای ثبت پایان زمان</button>}
       <button type="button" className="end-session" onClick={() => {
+        if (session.mode === 'timed' && Date.now() >= deadline) { answer(false, true); return }
         if (!window.confirm('جلسه پایان یابد؟ کارت‌های پاسخ‌داده‌نشده تغییر نمی‌کنند.')) return
+        if (session.mode === 'timed' && Date.now() >= deadline) { answer(false, true); return }
         const result = apply(current => finishSession(current, session.id, Date.now()))
         setError(result.ok ? '' : result.error)
       }}>پایان زودهنگام جلسه</button>
