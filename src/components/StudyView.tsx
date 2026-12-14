@@ -3,11 +3,15 @@ import type { AppState, StudyResult, StudySession } from '../domain/models'
 import type { ApplyMutation } from '../domain/operations'
 import { finishSession, revealAnswer, submitAnswer } from '../domain/study'
 import { CARD_DURATION_MS, watchDeadline } from '../app/countdown'
+import type { HistoryDirection } from '../domain/studyHistory'
+import type { ValidationResult } from '../domain/models'
 
 const number = (value: number) => value.toLocaleString('fa-IR', { maximumFractionDigits: 1 })
 
-export function StudyView({ state, session, apply, onPause }: {
+export function StudyView({ state, session, apply, applyAnswer, onPause, canUndo, canRedo, moveHistory }: {
   state: AppState; session: StudySession; apply: ApplyMutation; onPause: () => void
+  applyAnswer: ApplyMutation; canUndo: boolean; canRedo: boolean
+  moveHistory: (direction: HistoryDirection) => ValidationResult<AppState>
 }) {
   const [error, setError] = useState('')
   const [deadline] = useState(() => Date.now() + CARD_DURATION_MS)
@@ -28,7 +32,7 @@ export function StudyView({ state, session, apply, onPause }: {
     if (!card) return
     const now = Date.now()
     const timedOut = session.mode === 'timed' && (timeout || now >= deadline)
-    const result = apply(current => submitAnswer(current, session.id, card.id, timedOut ? false : correctAnswer, now, timedOut))
+    const result = applyAnswer(current => submitAnswer(current, session.id, card.id, timedOut ? false : correctAnswer, now, timedOut))
     setError(result.ok ? '' : result.error)
   }
 
@@ -64,6 +68,14 @@ export function StudyView({ state, session, apply, onPause }: {
         )}
       </article>}
       {error && <p role="alert" className="form-error">{error}</p>}
+      {session.mode === 'normal' && <div className="tile-actions history-actions" aria-label="تاریخچهٔ پاسخ‌ها">
+        <button type="button" disabled={!canUndo} onClick={() => {
+          const result = moveHistory('undo'); setError(result.ok ? '' : result.error)
+        }}>بازگردانی پاسخ</button>
+        <button type="button" disabled={!canRedo} onClick={() => {
+          const result = moveHistory('redo'); setError(result.ok ? '' : result.error)
+        }}>اعمال دوبارهٔ پاسخ</button>
+      </div>}
       {error && session.mode === 'timed' && seconds === 0 && <button type="button" onClick={() => answer(false, true)}>تلاش دوباره برای ثبت پایان زمان</button>}
       <button type="button" className="end-session" onClick={() => {
         if (session.mode === 'timed' && Date.now() >= deadline) { answer(false, true); return }

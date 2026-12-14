@@ -9,11 +9,12 @@ import { StudyHome } from '../components/StudyHome'
 import { StudySummary, StudyView } from '../components/StudyView'
 import type { StudySession } from '../domain/models'
 import { startSession } from '../domain/study'
+import { QuizPage } from '../components/QuizPage'
 
 export default function App() {
-  const { snapshot, saveError, update, mutate, reload, recover } = useAppState()
+  const { snapshot, saveError, update, mutate, reload, recover, applyAnswer, canUndo, canRedo, moveHistory } = useAppState()
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [page, setPage] = useState<'decks' | 'all' | 'study' | 'settings' | 'transfer'>('decks')
+  const [page, setPage] = useState<'decks' | 'all' | 'study' | 'quiz' | 'settings' | 'transfer'>('decks')
   const content = useRef<HTMLDivElement>(null)
   const [now, setNow] = useState(Date.now)
   const [studyVisible, setStudyVisible] = useState(true)
@@ -63,6 +64,7 @@ export default function App() {
             <button type="button" aria-current={page === 'decks' ? 'page' : undefined} onClick={() => { setPage('decks'); setSelectedId(null) }}>مجموعه‌ها</button>
             <button type="button" aria-current={page === 'all' ? 'page' : undefined} onClick={() => { setPage('all'); setSelectedId(null) }}>همهٔ کارت‌ها</button>
             <button type="button" aria-current={page === 'study' ? 'page' : undefined} onClick={() => { setPage('study'); setSelectedId(null) }}>مطالعه</button>
+            <button type="button" aria-current={page === 'quiz' ? 'page' : undefined} onClick={() => { setPage('quiz'); setSelectedId(null) }}>آزمون نوشتاری</button>
             <button type="button" aria-current={page === 'settings' ? 'page' : undefined} onClick={() => { setPage('settings'); setSelectedId(null) }}>تنظیمات</button>
             <button type="button" aria-current={page === 'transfer' ? 'page' : undefined} onClick={() => { setPage('transfer'); setSelectedId(null) }}>ورود و خروج اطلاعات</button>
           </nav>
@@ -77,11 +79,13 @@ export default function App() {
           <p>برای ادامه از گزینه‌های بازیابی بالای صفحه استفاده کنید. اطلاعات قبلی تا رفع مشکل تغییر نمی‌کنند.</p>
         </section>}
         {snapshot.status === 'ready' && (activeSession && studyVisible
-          ? <StudyView key={activeSession.id + activeSession.cardIds[activeSession.answers.length]} state={snapshot.state} session={activeSession} apply={mutate} onPause={() => setStudyVisible(false)} />
+          ? <StudyView key={activeSession.id + activeSession.cardIds[activeSession.answers.length]} state={snapshot.state} session={activeSession} apply={mutate} applyAnswer={applyAnswer} canUndo={canUndo} canRedo={canRedo} moveHistory={moveHistory} onPause={() => setStudyVisible(false)} />
           : lastSessionResult && studyVisible
           ? <StudySummary result={lastSessionResult} onClose={() => {
               if (update(state => ({ ...state, lastSessionResult: null }))) { setSelectedId(null); setStudyVisible(false); setPage('decks') }
             }} />
+          : page === 'quiz'
+          ? <QuizPage state={snapshot.state} />
           : page === 'settings'
           ? <SettingsPage state={snapshot.state} update={update} />
           : page === 'study'
