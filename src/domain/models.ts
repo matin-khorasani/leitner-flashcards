@@ -13,6 +13,7 @@ export interface Flashcard {
   box: BoxNumber
   // Unix timestamp in milliseconds, independent of display locale.
   nextReviewAt: number
+  cloze?: { noteId: string; text: string; blankIndex: number }
 }
 
 export interface Settings {

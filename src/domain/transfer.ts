@@ -6,8 +6,9 @@ function copyCollection(collection: CardCollection): CardCollection {
   return {
     schemaVersion: 1,
     decks: collection.decks.map(({ id, name }) => ({ id, name })),
-    cards: collection.cards.map(({ id, deckId, question, answer, box, nextReviewAt }) => (
-      { id, deckId, question, answer, box, nextReviewAt }
+    cards: collection.cards.map(({ id, deckId, question, answer, box, nextReviewAt, cloze }) => (
+      { id, deckId, question, answer, box, nextReviewAt,
+        ...(cloze ? { cloze: { noteId: cloze.noteId, text: cloze.text, blankIndex: cloze.blankIndex } } : {}) }
     )),
   }
 }

@@ -44,6 +44,7 @@ export function addCard(
 }
 
 export function editCard(state: AppState, id: string, question: string, answer: string): ValidationResult<AppState> {
+  if (state.cards.some(card => card.id === id && card.cloze)) return { ok: false, error: 'برای این کارت، متن جای خالی را ویرایش کنید.' }
   if (!state.cards.some(card => card.id === id)) return { ok: false, error: 'کارت پیدا نشد.' }
   const result = validateCardText(question, answer)
   if (!result.ok) return result

@@ -1,5 +1,6 @@
 import type { AppState, CardCollection, Deck, Flashcard, StudySession, ValidationResult } from './models'
 import { getNextBox } from './leitner'
+import { validClozeGroups } from './clozeText'
 import {
   isArrayOf, isDeck, isFlashcard, isId, isNonEmptyText,
   isRecord, isSettings, isStudySession, isStudyResult, isTimestamp,
@@ -67,6 +68,7 @@ export function validateCollection(value: unknown): ValidationResult<CardCollect
   if (value.cards.some(card => !deckIds.has(card.deckId))) {
     return failure('کارت بدون مجموعهٔ معتبر وجود دارد.')
   }
+  if (!validClozeGroups(value.cards)) return failure('متن یا کارت‌های جای خالی با هم سازگار نیستند.')
   return { ok: true, value: { schemaVersion: 1, decks: value.decks, cards: value.cards } }
 }
 

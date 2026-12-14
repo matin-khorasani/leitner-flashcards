@@ -37,6 +37,10 @@ export function isFlashcard(value: unknown): value is Flashcard {
     && isId(value.id) && isId(value.deckId)
     && isNonEmptyText(value.question) && isNonEmptyText(value.answer)
     && isBoxNumber(value.box) && isTimestamp(value.nextReviewAt)
+    && (value.cloze === undefined || (isRecord(value.cloze)
+      && isId(value.cloze.noteId) && isNonEmptyText(value.cloze.text)
+      && typeof value.cloze.blankIndex === 'number'
+      && Number.isSafeInteger(value.cloze.blankIndex) && value.cloze.blankIndex >= 0))
 }
 
 export function isSettings(value: unknown): value is Settings {

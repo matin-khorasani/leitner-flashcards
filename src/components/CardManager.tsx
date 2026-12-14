@@ -3,6 +3,8 @@ import type { AppState, Deck, Flashcard, ValidationResult } from '../domain/mode
 import { getNextReviewAt } from '../domain/leitner'
 import { addCard, deleteCard, editCard } from '../domain/operations'
 import type { ApplyMutation } from '../domain/operations'
+import { deleteCloze } from '../domain/cloze'
+import { ClozeForm } from './ClozeForm'
 
 function CardForm({ card, deckId, apply, onDone }: {
   card: Flashcard | null; deckId: string; apply: ApplyMutation; onDone: () => void
@@ -38,6 +40,7 @@ export function CardManager({ deck, cards, apply, onBack, onStudy, hasSession, n
   onStudy: (id: string, mode?: 'normal' | 'timed') => ValidationResult<AppState>; hasSession: boolean
 }) {
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [kind, setKind] = useState<'basic' | 'cloze'>('basic')
   const [error, setError] = useState('')
   const editing = cards.find(card => card.id === editingId) ?? null
   const due = cards.filter(card => card.nextReviewAt <= now).length
@@ -58,9 +61,15 @@ export function CardManager({ deck, cards, apply, onBack, onStudy, hasSession, n
         <span>{due.toLocaleString('fa-IR')} کارت آمادهٔ مرور</span>
         {due === 0 && nextReview !== null && <span>مرور بعدی: {new Date(nextReview).toLocaleString('fa-IR')}</span>}
       </div>
-      <CardForm key={editing?.id ?? 'new'} card={editing} deckId={deck.id} apply={apply} onDone={() => setEditingId(null)} />
+      <div className="tile-actions" role="group" aria-label="نوع کارت جدید">
+        <button type="button" aria-pressed={kind === 'basic'} onClick={() => { setEditingId(null); setKind('basic') }}>سؤال و پاسخ</button>
+        <button type="button" aria-pressed={kind === 'cloze'} onClick={() => { setEditingId(null); setKind('cloze') }}>جای خالی</button>
+      </div>
+      {kind === 'cloze'
+        ? <ClozeForm key={editing?.cloze?.noteId ?? 'new-cloze'} card={editing} deckId={deck.id} apply={apply} onDone={() => setEditingId(null)} />
+        : <CardForm key={editing?.id ?? 'new'} card={editing} deckId={deck.id} apply={apply} onDone={() => setEditingId(null)} />}
       {error && <p role="alert" className="form-error">{error}</p>}
-      {cards.length === 0 ? <p className="empty-state">اولین سؤال و پاسخ این مجموعه را بنویسید. کارت جدید بلافاصله آمادهٔ مرور است.</p> : (
+      {cards.length === 0 ? <p className="empty-state">اولین کارت سؤال و پاسخ یا متن جای خالی این مجموعه را بنویسید. کارت جدید بلافاصله آمادهٔ مرور است.</p> : (
         <div className="card-list">
           {cards.map(card => (
             <article key={card.id} className="flashcard">
@@ -68,12 +77,13 @@ export function CardManager({ deck, cards, apply, onBack, onStudy, hasSession, n
               <h2 dir="auto">{card.question}</h2>
               <p className="card-answer" dir="auto">{card.answer}</p>
               <div className="tile-actions">
-                <button type="button" aria-label={`ویرایش کارت ${card.question}`} onClick={() => setEditingId(card.id)}>ویرایش کارت</button>
-                <button className="danger" type="button" aria-label={`حذف کارت ${card.question}`} onClick={() => {
-                  if (!window.confirm('این کارت حذف شود؟ اگر در جلسهٔ نیمه‌تمام باشد، از صف و آمار آن جلسه هم حذف می‌شود.')) return
-                  const result = apply(state => deleteCard(state, card.id))
+                <button type="button" aria-label={`ویرایش کارت ${card.question}`} onClick={() => { setEditingId(card.id); setKind(card.cloze ? 'cloze' : 'basic') }}>{card.cloze ? 'ویرایش متن جای خالی' : 'ویرایش کارت'}</button>
+                <button className="danger" type="button" aria-label={card.cloze ? `حذف متن و کارت‌های ${card.question}` : `حذف کارت ${card.question}`} onClick={() => {
+                  if (!window.confirm(card.cloze ? 'این متن و تمام کارت‌های جای خالی آن حذف شوند؟ کارت‌ها از جلسهٔ نیمه‌تمام هم حذف می‌شوند.' : 'این کارت حذف شود؟ اگر در جلسهٔ نیمه‌تمام باشد، از صف و آمار آن جلسه هم حذف می‌شود.')) return
+                  const result = apply(state => card.cloze ? deleteCloze(state, card.cloze.noteId) : deleteCard(state, card.id))
                   setError(result.ok ? '' : result.error)
-                }}>حذف کارت</button>
+                  if (result.ok) setEditingId(null)
+                }}>{card.cloze ? 'حذف متن و کارت‌ها' : 'حذف کارت'}</button>
               </div>
             </article>
           ))}
